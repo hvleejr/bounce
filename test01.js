@@ -25,9 +25,12 @@ window.onload = function() {
   var colors = ["#A0B7DA","#D76C88","#ED1C4D","#890B00","#CEFC00","#82E580"];
   
 
+  var radius = settings.particleSize;
+  var diameter = radius * 2;
+
   function Particle() {
-    this.x = Math.random() * canvas.width;
-    this.y = Math.random() * canvas.height;
+    this.x = radius + Math.random() * Math.max(0, canvas.width - diameter);
+    this.y = radius + Math.random() * Math.max(0, canvas.height - diameter);
     this.vx = (Math.random()-0.5) * M1;
     this.vy = (Math.random()-0.5) * M2;
 	this.color = 0;
@@ -41,23 +44,23 @@ window.onload = function() {
     this.x += this.vx;
     this.y += this.vy;
 
-    if (this.x < size) {
-      this.x = size;
+    if (this.x < radius) {
+      this.x = radius;
       this.vx = -this.vx;
 	  this.color++;
     }
-    if (this.x > canvas.width - size) {
-      this.x = canvas.width - size;
+    if (this.x > canvas.width - radius) {
+      this.x = canvas.width - radius;
       this.vx = -this.vx;
 	  this.color++;
     }
-    if (this.y < size) {
-      this.y = size;
+    if (this.y < radius) {
+      this.y = radius;
       this.vy = -this.vy;
 	  this.color++;
     }
-    if (this.y > canvas.height - size) {
-      this.y = canvas.height - size;
+    if (this.y > canvas.height - radius) {
+      this.y = canvas.height - radius;
       this.vy = -this.vy;
 	  this.color++;
     }
@@ -86,18 +89,21 @@ window.onload = function() {
 	  p = a[0]*b[0] + a[1]*b[1];
 	  return p;
   }
-  function collision(a,b){
+  function collision(a, b, d){
 /* 	  # relative location & velocity vectors
             r_rel = r1 - r2
             v_rel = v1 - v2 */
-	  var r_rel = [0,0];
-	  var u_rel = [0,0];
-	  r_rel[0] = (b.x - a.x);
-	  r_rel[1] = (b.y - a.y);
-	  
-	  //unit vector of relative location vector
-	  u_rel[0] = r_rel[0]/(Math.sqrt(dotProduct(r_rel,r_rel)));
-	  u_rel[1] = r_rel[1]/(Math.sqrt(dotProduct(r_rel,r_rel)));
+	  var r_rel = [b.x - a.x, b.y - a.y];
+	  var dist = (d !== undefined) ? d : Math.sqrt(dotProduct(r_rel, r_rel));
+	  var u_rel;
+
+	  // Guard against exact overlap (dist === 0) to avoid NaN division
+	  if (dist === 0) {
+		  u_rel = [1, 0];
+	  } else {
+		  //unit vector of relative location vector
+		  u_rel = [r_rel[0] / dist, r_rel[1] / dist];
+	  }
 	  	  
 	  //closing speed along the line between centers (positive when approaching)
 	  var s = dotProduct([a.vx - b.vx, a.vy - b.vy], u_rel);
@@ -110,12 +116,15 @@ window.onload = function() {
 		  b.vy += f * s * u_rel[1];
 	  }
 	  
- 	  //update positions
-	  var f2 = 0.1;
-	  a.x += (a.x - b.x)*f2;
-	  a.y += (a.y - b.y)*f2;
-	  b.x += (b.x - a.x)*f2;
-	  b.y += (b.y - a.y)*f2; 
+ 	  //resolve overlap symmetrically along the collision normal
+	  var overlap = diameter - dist;
+	  if (overlap > 0){
+		  var shift = overlap / 2;
+		  a.x -= shift * u_rel[0];
+		  a.y -= shift * u_rel[1];
+		  b.x += shift * u_rel[0];
+		  b.y += shift * u_rel[1];
+	  }
   }
 
   for (var i = 0; i < N; i++) {
@@ -132,9 +141,9 @@ window.onload = function() {
 		  for (var j = i+1; j < N; j++){
 			  var d = distance(particles[i],particles[j]);
 			  //console.log(d);	
-			  if (d <= 20){
+			  if (d <= diameter){
 				  //execute collision
-				   collision(particles[i],particles[j]);
+				   collision(particles[i], particles[j], d);
 				}
 			}
 		}
