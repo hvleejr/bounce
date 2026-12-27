@@ -99,15 +99,16 @@ window.onload = function() {
 	  u_rel[0] = r_rel[0]/(Math.sqrt(dotProduct(r_rel,r_rel)));
 	  u_rel[1] = r_rel[1]/(Math.sqrt(dotProduct(r_rel,r_rel)));
 	  	  
-	  //initial velocity vectors
-	  var v1 = [a.vx, a.vy];
-	  var v2 = [b.vx, b.vy];
-	  //reflection
-	  var f = 0.8;
-	  a.vx = a.vx - f*dotProduct(v1,u_rel) * u_rel[0];
-	  a.vy = a.vx - f*dotProduct(v1,u_rel) * u_rel[1];
-	  b.vx = b.vx + f*dotProduct(v1,u_rel) * u_rel[0];
-	  b.vy = b.vx + f*dotProduct(v1,u_rel) * u_rel[1];
+	  //closing speed along the line between centers (positive when approaching)
+	  var s = dotProduct([a.vx - b.vx, a.vy - b.vy], u_rel);
+	  //equal masses: f = (1 + restitution)/2, so 1 is a perfect bounce
+	  var f = 1;
+	  if (s > 0){
+		  a.vx -= f * s * u_rel[0];
+		  a.vy -= f * s * u_rel[1];
+		  b.vx += f * s * u_rel[0];
+		  b.vy += f * s * u_rel[1];
+	  }
 	  
  	  //update positions
 	  var f2 = 0.1;
@@ -133,7 +134,7 @@ window.onload = function() {
 			  //console.log(d);	
 			  if (d <= 20){
 				  //execute collision
-				   //collision(particles[i],particles[j]);
+				   collision(particles[i],particles[j]);
 				}
 			}
 		}
