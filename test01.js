@@ -77,37 +77,23 @@ window.onload = function() {
 	  //console.log("collide");
   }
   
-   function distance(a,b){
-	  var d = Math.sqrt(Math.pow(a.x-b.x,2) + Math.pow(a.y - b.y,2));
-	  return d;
-  }
-  function dotProduct(a,b){
-	  var p;
-	  p = a[0]*b[0] + a[1]*b[1];
-	  return p;
-  }
-  function collision(a,b){
-/* 	  # relative location & velocity vectors
-            r_rel = r1 - r2
-            v_rel = v1 - v2 */
-	  var r_rel = [0,0];
-	  var u_rel = [0,0];
-	  r_rel[0] = (b.x - a.x);
-	  r_rel[1] = (b.y - a.y);
-	  
-	  //unit vector of relative location vector
-	  u_rel[0] = r_rel[0]/(Math.sqrt(dotProduct(r_rel,r_rel)));
-	  u_rel[1] = r_rel[1]/(Math.sqrt(dotProduct(r_rel,r_rel)));
-	  	  
+  function collision(a, b, dx, dy, distSq){
+	  if (distSq === 0) {
+		  return;
+	  }
+	  var dist = Math.sqrt(distSq);
+	  var ux = dx / dist;
+	  var uy = dy / dist;
+
 	  //closing speed along the line between centers (positive when approaching)
-	  var s = dotProduct([a.vx - b.vx, a.vy - b.vy], u_rel);
+	  var s = (a.vx - b.vx) * ux + (a.vy - b.vy) * uy;
 	  //equal masses: f = (1 + restitution)/2, so 1 is a perfect bounce
 	  var f = 1;
 	  if (s > 0){
-		  a.vx -= f * s * u_rel[0];
-		  a.vy -= f * s * u_rel[1];
-		  b.vx += f * s * u_rel[0];
-		  b.vy += f * s * u_rel[1];
+		  a.vx -= f * s * ux;
+		  a.vy -= f * s * uy;
+		  b.vx += f * s * ux;
+		  b.vy += f * s * uy;
 	  }
 	  
  	  //update positions
@@ -122,27 +108,35 @@ window.onload = function() {
     new Particle();
   }
 
-  setInterval(function() {
+  var minDist = 20;
+  var minDistSq = minDist * minDist;
+
+  function animate() {
     // Erase canvas
     context.fillStyle = "rgba(10,10,10,0.8)";
     context.fillRect(0, 0, canvas.width, canvas.height);
 
-		  //collision test
-	  for (var i = 0 ; i < N-1; i++){
-		  for (var j = i+1; j < N; j++){
-			  var d = distance(particles[i],particles[j]);
-			  //console.log(d);	
-			  if (d <= 20){
-				  //execute collision
-				   collision(particles[i],particles[j]);
-				}
-			}
-		}
-		
-	for (var i in particles) {
-      particles[i].draw();
-	}		
+    //collision test (squared distance avoids Math.sqrt for non-colliding pairs)
+    for (var i = 0; i < N - 1; i++) {
+      var a = particles[i];
+      for (var j = i + 1; j < N; j++) {
+        var b = particles[j];
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        var distSq = dx * dx + dy * dy;
+        if (distSq <= minDistSq) {
+          collision(a, b, dx, dy, distSq);
+        }
+      }
+    }
 
-  }, 30);
+    for (var k in particles) {
+      particles[k].draw();
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
 
 };
