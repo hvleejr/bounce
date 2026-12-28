@@ -8,6 +8,11 @@ window.onload = function() {
   canvas.height = window.innerHeight;
   document.body.appendChild(canvas);
 
+  window.addEventListener("resize", function() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  });
+
   var particles = [],
     settings = {
       particleSize: 10
