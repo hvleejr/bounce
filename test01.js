@@ -37,7 +37,7 @@ window.onload = function() {
     this.color = 0;
   }
 
-  Particle.prototype.draw = function() {
+  Particle.prototype.move = function() {
     this.x += this.vx;
     this.y += this.vy;
 
@@ -61,8 +61,9 @@ window.onload = function() {
       this.vy = -this.vy;
 	  this.color++;
     }
+  };
 
-    
+  Particle.prototype.draw = function() {
     context.beginPath();
     context.fillStyle = colors[this.color % colors.length];
     context.arc(this.x, this.y, settings.particleSize, 0, Math.PI * 2, true);
@@ -70,77 +71,98 @@ window.onload = function() {
     context.fill();
   };
 
-   function distance(a,b){
-	  var d = Math.sqrt(Math.pow(a.x-b.x,2) + Math.pow(a.y - b.y,2));
-	  return d;
-  }
-  function dotProduct(a,b){
-	  var p;
-	  p = a[0]*b[0] + a[1]*b[1];
-	  return p;
-  }
-  function collision(a, b, d){
-/* 	  # relative location & velocity vectors
-            r_rel = r1 - r2
-            v_rel = v1 - v2 */
-	  var r_rel = [b.x - a.x, b.y - a.y];
-	  var dist = (d !== undefined) ? d : Math.sqrt(dotProduct(r_rel, r_rel));
-	  var u_rel;
+  // dx, dy point from a to b; distSq is their squared distance
+  function collision(a, b, dx, dy, distSq) {
+    var dist = Math.sqrt(distSq);
+    // Unit vector from a to b. Balls in exactly the same spot get an arbitrary
+    // direction, so we never divide by zero.
+    var ux = dist === 0 ? 1 : dx / dist;
+    var uy = dist === 0 ? 0 : dy / dist;
 
-	  // Guard against exact overlap (dist === 0) to avoid NaN division
-	  if (dist === 0) {
-		  u_rel = [1, 0];
-	  } else {
-		  //unit vector of relative location vector
-		  u_rel = [r_rel[0] / dist, r_rel[1] / dist];
-	  }
-	  	  
-	  //closing speed along the line between centers (positive when approaching)
-	  var s = dotProduct([a.vx - b.vx, a.vy - b.vy], u_rel);
-	  //equal masses: f = (1 + restitution)/2, so 1 is a perfect bounce
-	  var f = 1;
-	  if (s > 0){
-		  a.vx -= f * s * u_rel[0];
-		  a.vy -= f * s * u_rel[1];
-		  b.vx += f * s * u_rel[0];
-		  b.vy += f * s * u_rel[1];
-	  }
-	  
- 	  //resolve overlap symmetrically along the collision normal
-	  var overlap = diameter - dist;
-	  if (overlap > 0){
-		  var shift = overlap / 2;
-		  a.x -= shift * u_rel[0];
-		  a.y -= shift * u_rel[1];
-		  b.x += shift * u_rel[0];
-		  b.y += shift * u_rel[1];
-	  }
+    //closing speed along the line between centers (positive when approaching)
+    var s = (a.vx - b.vx) * ux + (a.vy - b.vy) * uy;
+    //equal masses: f = (1 + restitution)/2, so 1 is a perfect bounce
+    var f = 1;
+    if (s > 0) {
+      a.vx -= f * s * ux;
+      a.vy -= f * s * uy;
+      b.vx += f * s * ux;
+      b.vy += f * s * uy;
+    }
+
+    //resolve overlap symmetrically along the collision normal
+    var shift = (diameter - dist) / 2;
+    if (shift > 0) {
+      a.x -= shift * ux;
+      a.y -= shift * uy;
+      b.x += shift * ux;
+      b.y += shift * uy;
+    }
   }
 
   for (var i = 0; i < N; i++) {
     particles.push(new Particle());
   }
 
-  setInterval(function() {
+  // Velocities are in pixels per step, so the step length sets the speed.
+  // Keep it fixed so the balls move equally fast on any display.
+  var STEP_MS = 30;
+  // After a pause (such as a hidden tab), don't try to catch up on all of it.
+  var MAX_ELAPSED_MS = 100;
+  var diameterSq = diameter * diameter;
+
+  function step() {
+    //collision test (squared distance avoids Math.sqrt for non-colliding pairs)
+    for (var i = 0; i < particles.length - 1; i++) {
+      var a = particles[i];
+      for (var j = i + 1; j < particles.length; j++) {
+        var b = particles[j];
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        var distSq = dx * dx + dy * dy;
+        if (distSq <= diameterSq) {
+          collision(a, b, dx, dy, distSq);
+        }
+      }
+    }
+
+    for (var k = 0; k < particles.length; k++) {
+      particles[k].move();
+    }
+  }
+
+  function render() {
     // Erase canvas
     context.fillStyle = "rgba(10,10,10,0.8)";
     context.fillRect(0, 0, canvas.width, canvas.height);
 
-		  //collision test
-	  for (var i = 0 ; i < particles.length - 1; i++){
-		  for (var j = i+1; j < particles.length; j++){
-			  var d = distance(particles[i],particles[j]);
-			  if (d <= diameter){
-				  //execute collision
-				   collision(particles[i], particles[j], d);
-				}
-			}
-		}
-		
-	for (var i = 0; i < particles.length; i++) {
+    for (var i = 0; i < particles.length; i++) {
       particles[i].draw();
-	}		
+    }
+  }
 
-  }, 30);
+  var lastTime = null;
+  var unsimulated = 0;
+
+  function animate(now) {
+    if (lastTime !== null) {
+      unsimulated += Math.min(now - lastTime, MAX_ELAPSED_MS);
+    }
+    lastTime = now;
+
+    var stepped = false;
+    while (unsimulated >= STEP_MS) {
+      step();
+      unsimulated -= STEP_MS;
+      stepped = true;
+    }
+    if (stepped) {
+      render();
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
 
 };
