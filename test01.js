@@ -13,14 +13,10 @@ window.onload = function() {
     canvas.height = window.innerHeight;
   });
 
-  var particles = {},
-    particleIndex = -1,
-    size = 20;
-  settings = {
-    density: 20,
-    particleSize: 10,
-    gravity: 0
-  };
+  var particles = [],
+    settings = {
+      particleSize: 10
+    };
   
   //number of particles
    var N = 500;
@@ -36,13 +32,9 @@ window.onload = function() {
   function Particle() {
     this.x = radius + Math.random() * Math.max(0, canvas.width - diameter);
     this.y = radius + Math.random() * Math.max(0, canvas.height - diameter);
-    this.vx = (Math.random()-0.5) * M1;
-    this.vy = (Math.random()-0.5) * M2;
-	this.color = 0;
-
-    particleIndex++;
-    particles[particleIndex] = this;
-    this.id = particleIndex;
+    this.vx = (Math.random() - 0.5) * M1;
+    this.vy = (Math.random() - 0.5) * M2;
+    this.color = 0;
   }
 
   Particle.prototype.draw = function() {
@@ -72,19 +64,12 @@ window.onload = function() {
 
     
     context.beginPath();
-    context.fillStyle = colors[this.color % 6]
+    context.fillStyle = colors[this.color % colors.length];
     context.arc(this.x, this.y, settings.particleSize, 0, Math.PI * 2, true);
     context.closePath();
     context.fill();
-  }
-  
-  Particle.prototype.collide = function(){
-	  this.color++;
-	  this.vx = -this.vx;
-	  this.vy = -this.vy;
-	  //console.log("collide");
-  }
-  
+  };
+
    function distance(a,b){
 	  var d = Math.sqrt(Math.pow(a.x-b.x,2) + Math.pow(a.y - b.y,2));
 	  return d;
@@ -133,7 +118,7 @@ window.onload = function() {
   }
 
   for (var i = 0; i < N; i++) {
-    new Particle();
+    particles.push(new Particle());
   }
 
   setInterval(function() {
@@ -142,10 +127,9 @@ window.onload = function() {
     context.fillRect(0, 0, canvas.width, canvas.height);
 
 		  //collision test
-	  for (var i = 0 ; i < N-1; i++){
-		  for (var j = i+1; j < N; j++){
+	  for (var i = 0 ; i < particles.length - 1; i++){
+		  for (var j = i+1; j < particles.length; j++){
 			  var d = distance(particles[i],particles[j]);
-			  //console.log(d);	
 			  if (d <= diameter){
 				  //execute collision
 				   collision(particles[i], particles[j], d);
@@ -153,7 +137,7 @@ window.onload = function() {
 			}
 		}
 		
-	for (var i in particles) {
+	for (var i = 0; i < particles.length; i++) {
       particles[i].draw();
 	}		
 
